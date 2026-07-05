@@ -1,0 +1,950 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>XML Editor – Globaler XML-Vergleich</title>
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            margin: 0;
+            padding: 20px;
+            color: #333;
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+            box-sizing: border-box;
+            background-color: #1a1a1a;
+        }
+        
+        .header-zone {
+            background: #252526;
+            padding: 15px 20px;
+            border-radius: 6px;
+            margin-bottom: 15px;
+            color: #fff;
+            flex-shrink: 0;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+            position: relative;
+        }
+        h2 { margin: 0 0 5px 0; font-size: 20px; }
+        p { margin: 0; color: #aaa; font-size: 14px; }
+        
+        .btn-help {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            background: #007acc;
+            color: white;
+            border: none;
+            padding: 8px 15px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-weight: bold;
+            font-size: 13px;
+        }
+        .btn-help:hover { background: #0062a3; }
+
+        #occurrenceHeader {
+            margin-top: 8px;
+            font-weight: bold;
+            font-size: 14px;
+            min-height: 20px;
+        }
+        .status-empty { color: #757575; font-weight: normal; }
+        .status-active { color: #4fc1ff; }
+        
+        .upload-zone {
+            border: 2px dashed #444;
+            padding: 15px;
+            text-align: center;
+            background: #2d2d2d;
+            border-radius: 6px;
+            cursor: pointer;
+            margin-top: 10px;
+            color: #ccc;
+        }
+        .upload-zone:hover { border-color: #007acc; background: #333333; }
+        
+        .workspace {
+            display: none;
+            gap: 20px;
+            flex-grow: 1;
+            min-height: 0;
+            background: #1e1e1e;
+            border-radius: 6px;
+            border: 1px solid #3c3c3c;
+            overflow: hidden;
+            padding: 10px;
+        }
+
+        .pane {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            min-width: 0;
+        }
+
+        .pane h3 {
+            margin: 0 0 8px 0;
+            font-size: 15px;
+            color: #ccc;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .xml-view {
+            flex-grow: 1;
+            overflow: auto;
+            background: #1e1e1e;
+            color: #d4d4d4;
+            padding: 15px;
+            border-radius: 5px;
+            font-family: "Consolas", "Courier New", monospace;
+            font-size: 13px;
+            box-sizing: border-box;
+            border: 1px solid #333;
+            
+            /* Scrollbalken für Firefox */
+            scrollbar-width: thin;
+            scrollbar-color: #4a4a4a #111111;
+        }
+        
+        /* Modernisierte Webkit-Scrollbalken (Chrome, Edge, Safari) */
+        .xml-view::-webkit-scrollbar, .modal-body::-webkit-scrollbar {
+            width: 12px;
+            height: 12px;
+        }
+        .xml-view::-webkit-scrollbar-track, .modal-body::-webkit-scrollbar-track {
+            background: #111111; /* Sattes, mattes Schwarz für den Hintergrund */
+            border-radius: 6px;
+        }
+        .xml-view::-webkit-scrollbar-thumb, .modal-body::-webkit-scrollbar-thumb {
+            background: #4a4a4a; /* Deutliches Dunkelgrau für den Schieber */
+            border: 2px solid #111111; /* Trennung zum Hintergrund */
+            border-radius: 6px;
+        }
+        .xml-view::-webkit-scrollbar-thumb:hover, .modal-body::-webkit-scrollbar-thumb:hover {
+            background: #5a5a5a; /* Etwas helleres Grau beim Drüberfahren */
+        }
+        
+        /* Styling für die Scroll-Pfeile an den Enden */
+        .xml-view::-webkit-scrollbar-button, .modal-body::-webkit-scrollbar-button {
+            display: block;
+            background-color: #4a4a4a;
+            background-repeat: no-repeat;
+            background-position: center;
+            height: 12px;
+            width: 12px;
+            border: 2px solid #111111;
+            border-radius: 3px;
+        }
+        .xml-view::-webkit-scrollbar-button:hover, .modal-body::-webkit-scrollbar-button:hover {
+            background-color: #5a5a5a;
+        }
+        
+        .xml-node { margin-left: 18px; white-space: nowrap; }
+        .xml-tag { color: #569cd6; }
+        
+        .xml-value-btn, .xml-attr-btn, .xml-tag-label {
+            background: #2d2d2d;
+            padding: 1px 5px;
+            margin: 0 2px;
+            border-radius: 3px;
+            font-family: inherit;
+            font-size: inherit;
+            display: inline-block;
+            border: 1px solid #444;
+        }
+        .xml-value-btn { color: #ce9178; }
+        .xml-attr-btn { color: #9cdcfe; }
+        .xml-tag-label { color: #569cd6; background: transparent; border: none; padding: 0; margin: 0; }
+        
+        .pane-right .xml-value-btn, .pane-right .xml-attr-btn { cursor: pointer; }
+        .pane-right .xml-value-btn:hover, .pane-right .xml-attr-btn:hover {
+            background: #007acc;
+            color: white;
+        }
+        
+        .xml-tag-label { cursor: default; }
+
+        .tag-hover-active {
+            color: #b5e1ff !important;
+            font-weight: bold !important;
+        }
+
+        .changed-value, .changed-tag {
+            background: #4b3214 !important;
+            color: #ff9900 !important;
+            border-color: #ff9900 !important;
+            font-weight: bold;
+        }
+
+        .xml-value-btn.highlighted-value {
+            color: #1a1a1a !important;
+            background: #ffd700 !important;
+            border-color: #ffd700 !important;
+            font-weight: bold;
+        }
+
+        /* Modal / Dialog */
+        .modal-overlay {
+            display: none;
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.6);
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+        }
+        .modal {
+            background: #252526;
+            border: 1px solid #3c3c3c;
+            border-radius: 6px;
+            padding: 20px;
+            width: 95vw;
+            max-width: 1600px;
+            color: #fff;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.5);
+            box-sizing: border-box;
+            max-height: 90vh;
+            display: flex;
+            flex-direction: column;
+        }
+        .modal-body {
+            overflow-y: auto;
+            flex-grow: 1;
+            margin-bottom: 15px;
+            
+            scrollbar-width: thin;
+            scrollbar-color: #4a4a4a #252526;
+        }
+        .modal h4 { margin: 0 0 10px 0; color: #007acc; font-size: 18px; }
+        .modal label { display: block; margin-bottom: 5px; font-size: 12px; color: #aaa; }
+        
+        .xml-path-display {
+            background: #1e1e1e;
+            padding: 8px 12px;
+            border-radius: 4px;
+            border: 1px solid #3c3c3c;
+            font-family: monospace;
+            font-size: 13px;
+            color: #4fc1ff;
+            margin-bottom: 15px;
+            white-space: normal;
+            word-break: keep-all; 
+            overflow-wrap: break-word;
+        }
+
+        .modal input {
+            width: 100%;
+            padding: 8px;
+            background: #3c3c3c;
+            border: 1px solid #6b6b6b;
+            color: #fff;
+            border-radius: 4px;
+            box-sizing: border-box;
+            margin-bottom: 10px;
+            font-family: monospace;
+            font-size: 13px;
+        }
+        
+        .attr-row { display: flex; gap: 15px; align-items: center; margin-bottom: 5px; }
+        .modal-actions { display: flex; justify-content: flex-end; gap: 10px; flex-shrink: 0; }
+        
+        .help-section { margin-bottom: 20px; background: #1e1e1e; padding: 15px; border-radius: 4px; border: 1px solid #333; }
+        .help-section h5 { margin: 0 0 8px 0; color: #4fc1ff; font-size: 14px; }
+        .help-section ul { margin: 0; padding-left: 20px; color: #ccc; font-size: 13px; }
+        .help-section li { margin-bottom: 5px; }
+        .example-box { font-family: monospace; font-size: 12px; background: #2d2d2d; padding: 8px 12px; border-radius: 4px; margin-top: 8px; border-left: 3px solid #ff9900; }
+        .ex-orig { color: #ce9178; }
+        .ex-new { color: #ff9900; font-weight: bold; }
+        .ex-attr { color: #9cdcfe; }
+
+        .btn { padding: 6px 14px; border: none; border-radius: 4px; cursor: pointer; font-weight: bold; }
+        .btn-primary { background: #007acc; color: white; }
+        .btn-secondary { background: #4e4e4e; color: white; }
+        .btn-add { background: #3a3a3a; color: #9cdcfe; border: 1px dashed #6b6b6b; width: 100%; margin-bottom: 15px; text-align: center; }
+        .btn-add:hover { background: #4a4a4a; }
+        .btn-download { background: #28a745; color: white; padding: 6px 12px; font-size: 13px; }
+    </style>
+</head>
+<body>
+
+    <div class="header-zone">
+        <h2>XML Editor – Globaler Baum-Vergleich</h2>
+        <p>Links klicken: Highlights setzen. Rechts klicken: Nur XML-Werte und XML-Parameter (Attribute) sind modifizierbar.</p>
+        <button class="btn-help" onclick="openHelpModal()">💡 Anleitung & Beispiele</button>
+        <div id="occurrenceHeader"></div>
+        <div class="upload-zone" id="dropZone" onclick="triggerFilePicker()">
+            <strong>Klicke hier oder ziehe eine XML-Datei per Drag & Drop hinein, um sie auszuwählen</strong>
+        </div>
+    </div>
+
+    <div class="workspace" id="workspace">
+        <div class="pane" id="paneLeft">
+            <h3>Original XML (Nur Leseansicht)</h3>
+            <div id="originalView" class="xml-view"></div>
+        </div>
+        <div class="pane pane-right" id="paneRight">
+            <h3>
+                Ziel-XML (Hier Werte oder Parameter zum Ändern anklicken)
+                <button class="btn btn-download" id="downloadBtn">Editierte Datei speichern</button>
+            </h3>
+            <div id="anonymizedView" class="xml-view"></div>
+        </div>
+    </div>
+
+    <!-- Popup-Dialog -->
+    <div class="modal-overlay" id="modalOverlay">
+        <div class="modal">
+            <h4 id="modalTitle">Knoten & Parameter bearbeiten</h4>
+            
+            <div class="modal-body">
+                <label>XML-Strukturpfad des Elements:</label>
+                <div class="xml-path-display" id="modalPathDisplay"></div>
+
+                <div id="valueSection" style="display: none;">
+                    <div style="display: flex; gap: 15px;">
+                        <div style="flex: 8;">
+                            <label>Originaler Wert aus der XML:</label>
+                            <input type="text" id="originalValueInput" readonly style="opacity: 0.6;">
+                        </div>
+                        <div style="flex: 2;">
+                            <label>Vorkommen im Dokument:</label>
+                            <input type="text" id="occurrenceInput" readonly style="opacity: 0.6; text-align: center;">
+                        </div>
+                    </div>
+                    <label>Neuen editierten Wert eingeben:</label>
+                    <input type="text" id="newValueInput">
+                    <hr style="border-color: #3c3c3c; margin: 15px 0;">
+                </div>
+
+                <label>XML-Parameter (Attribute des Tags): <span style="color:#aaa; font-weight:normal;">(Leeren Namen eintragen zum Löschen)</span></label>
+                <div id="attributesContainer"></div>
+                <button class="btn btn-add" id="addAttrBtn">+ Neuen Parameter hinzufügen</button>
+            </div>
+            
+            <div class="modal-actions">
+                <button class="btn btn-secondary" onclick="closeModal()">Abbrechen</button>
+                <button class="btn btn-primary" id="saveValueBtn">Änderungen übernehmen</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Popup-Dialog für die Hilfe/Anleitung -->
+    <div class="modal-overlay" id="helpModalOverlay">
+        <div class="modal" style="max-width: 900px;">
+            <h4>💡 Tool-Anleitung & Funktionsübersicht</h4>
+            <div class="modal-body">
+                
+                <div class="help-section">
+                    <h5>1. XML-Werte global ändern (Rechte Spalte)</h5>
+                    <ul>
+                        <li>Klicke auf der <strong>rechten Seite</strong> auf einen rotbraunen Textwert (z.B. Firmenname oder Kundennummer).</li>
+                        <li>Trage im Popup den neuen Wert ein. Nach dem Bestätigen werden <strong>alle identischen Werte</strong> im gesamten Zieldokument automatisch ersetzt und orange markiert.</li>
+                        <li>Setzt du den Wert im Popup wieder exakt auf das Original zurück, verschwindet die Markierung automatisch.</li>
+                    </ul>
+                    <div class="example-box">
+                        <strong>Beispiel Wertänderung:</strong><br>
+                        Vorher (Links): &lt;cbc:Name&gt;<span class="ex-orig">Musterfirma GmbH</span>&lt;/cbc:Name&gt;<br>
+                        Nachher (Rechts): &lt;cbc:Name&gt;<span class="ex-new">Editierter Name</span>&lt;/cbc:Name&gt;
+                    </div>
+                </div>
+
+                <div class="help-section">
+                    <h5>2. XML-Parameter / Attribute bearbeiten (Rechte Spalte)</h5>
+                    <ul>
+                        <li>Klicke auf der <strong>rechten Seite</strong> auf ein hellblaues Attribut innerhalb eines Tags (z.B. <span style="color: #9cdcfe;">currencyID="EUR"</span>).</li>
+                        <li>Im Popup kannst du bestehende Parameternamen und deren Werte editieren.</li>
+                        <li>Nutze <strong>"+ Neuen Parameter hinzufügen"</strong>, um dem Tag ein neues Attribut anzufügen.</li>
+                        <li>Lösche den Namen eines Parameters im Popup, um das Attribut vollständig aus dem Tag zu entfernen. Modifizierte Parameter-Tags werden orange hervorgehoben.</li>
+                    </ul>
+                    <div class="example-box">
+                        <strong>Beispiel Parameter-Modifikation:</strong><br>
+                        Vorher (Links): &lt;cbc:PriceAmount <span class="ex-attr">currencyID="EUR"</span>&gt;<br>
+                        Nachher (Rechts): &lt;cbc:PriceAmount <span class="ex-new">currencyID="USD"</span> <span class="ex-new">customParam="123"</span>&gt;
+                    </div>
+                </div>
+
+                <div class="help-section">
+                    <h5>3. Globale Vorkommen analysieren (Linke Spalte)</h5>
+                    <ul>
+                        <li>Klicke auf der <strong>linken Seite</strong> auf einen Textwert.</li>
+                        <li>Der obere Statusbalken zeigt dir sofort an, wie oft exakt dieser Wert im Dokument existiert.</li>
+                        <li>Zusätzlich werden alle identischen Text-Stellen auf beiden Seiten mit einem soliden gelben Block markiert. Ein Klick ins Leere setzt die Ansicht zurück.</li>
+                    </ul>
+                </div>
+
+                <div class="help-section">
+                    <h5>4. Intelligente XML-Tag Zuordnung</h5>
+                    <ul>
+                        <li>Fährst du mit der Maus über ein beliebiges Start- oder End-Tag auf der linken oder rechten Seite, färben sich **alle** zusammengehörigen Tags auf beiden Seiten dezent pastell-blau. Dies erleichtert das Erkennen von weit auseinanderliegenden, verschachtelten Blöcken.</li>
+                    </ul>
+                </div>
+
+            </div>
+            <div class="modal-actions">
+                <button class="btn btn-primary" onclick="closeHelpModal()">Verstanden</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const dropZone = document.getElementById('dropZone');
+        const workspace = document.getElementById('workspace');
+        const originalView = document.getElementById('originalView');
+        const anonymizedView = document.getElementById('anonymizedView');
+        const downloadBtn = document.getElementById('downloadBtn');
+        const occurrenceHeader = document.getElementById('occurrenceHeader');
+        
+        const modalOverlay = document.getElementById('modalOverlay');
+        const modalPathDisplay = document.getElementById('modalPathDisplay');
+        const originalValueInput = document.getElementById('originalValueInput');
+        const occurrenceInput = document.getElementById('occurrenceInput');
+        const newValueInput = document.getElementById('newValueInput');
+        const valueSection = document.getElementById('valueSection');
+        const attributesContainer = document.getElementById('attributesContainer');
+        const addAttrBtn = document.getElementById('addAttrBtn');
+        const saveValueBtn = document.getElementById('saveValueBtn');
+        
+        const helpModalOverlay = document.getElementById('helpModalOverlay');
+
+        let xmlDoc = null;
+        let originalXmlDoc = null; 
+        let currentFileName = "";
+        let replacements = {}; 
+        let activeXmlPathId = null;
+        let sourceFileHandle = null; 
+
+        async function triggerFilePicker() {
+            if (window.showOpenFilePicker) {
+                try {
+                    const [handle] = await window.showOpenFilePicker({
+                        types: [{
+                            description: 'XML-Dateien',
+                            accept: {'application/xml': ['.xml'], 'text/xml': ['.xml']}
+                        }],
+                        multiple: false
+                    });
+                    sourceFileHandle = handle;
+                    const file = await handle.getFile();
+                    processFile(file);
+                } catch (err) {
+                    console.log("Auswahl abgebrochen", err);
+                }
+            } else {
+                const fallbackInput = document.createElement('input');
+                fallbackInput.type = 'file';
+                fallbackInput.accept = '.xml';
+                fallbackInput.onchange = (e) => {
+                    if (e.target.files.length > 0) processFile(e.target.files[0]);
+                };
+                fallbackInput.click();
+            }
+        }
+
+        dropZone.addEventListener('dragover', (e) => { e.preventDefault(); e.stopPropagation(); dropZone.style.borderColor = '#007acc'; });
+        dropZone.addEventListener('dragleave', (e) => { e.preventDefault(); e.stopPropagation(); dropZone.style.borderColor = '#444'; });
+        dropZone.addEventListener('drop', async (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            dropZone.style.borderColor = '#444';
+            
+            if (e.dataTransfer.items && e.dataTransfer.items[0]) {
+                const item = e.dataTransfer.items[0];
+                if (item.kind === 'file') {
+                    if (typeof item.getAsFileSystemHandle === 'function') {
+                        try { sourceFileHandle = await item.getAsFileSystemHandle(); } catch(err) { sourceFileHandle = null; }
+                    }
+                    const file = item.getAsFile();
+                    processFile(file);
+                }
+            } else if (e.dataTransfer.files.length > 0) {
+                sourceFileHandle = null;
+                processFile(e.dataTransfer.files[0]);
+            }
+        });
+
+        setupSynchronizedScrolling();
+        setupOutsideClickReset();
+        
+        addAttrBtn.onclick = () => addAttributeRow("", "");
+
+        function openHelpModal() { helpModalOverlay.style.display = 'flex'; }
+        function closeHelpModal() { helpModalOverlay.style.display = 'none'; }
+
+        function processFile(file) {
+            if (!file) return;
+            currentFileName = file.name;
+            replacements = {}; 
+            resetHighlights();
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                const xmlString = e.target.result;
+                const parser = new DOMParser();
+                
+                xmlDoc = parser.parseFromString(xmlString, "application/xml");
+                originalXmlDoc = parser.parseFromString(xmlString, "application/xml");
+
+                if (xmlDoc.getElementsByTagName("parsererror").length > 0) {
+                    alert("Fehler: Ungültiges XML-Format.");
+                    return;
+                }
+
+                assignPathIds(xmlDoc.documentElement, "root");
+                assignPathIds(originalXmlDoc.documentElement, "root");
+
+                updateViews();
+                workspace.style.display = 'flex';
+            };
+            reader.readAsText(file);
+        }
+
+        function assignPathIds(node, currentId) {
+            if (node.nodeType !== Node.ELEMENT_NODE) return;
+            node.setAttribute('data-path-id', currentId);
+            let childElements = Array.from(node.children);
+            childElements.forEach((child, index) => {
+                assignPathIds(child, `${currentId}-${node.tagName}-${index}`);
+            });
+        }
+
+        function updateViews() {
+            if (!xmlDoc || !originalXmlDoc) return;
+            originalView.innerHTML = '';
+            traverseAndRender(originalXmlDoc.documentElement, originalView, true);
+            
+            anonymizedView.innerHTML = '';
+            traverseAndRender(xmlDoc.documentElement, anonymizedView, false);
+            
+            if(occurrenceHeader.textContent === "") {
+                resetHighlights();
+            }
+        }
+
+        function getXmlPath(xmlNode) {
+            let path = [];
+            let current = xmlNode;
+            while (current && current.nodeType === Node.ELEMENT_NODE) {
+                path.unshift(current.tagName);
+                current = current.parentNode;
+            }
+            return path.join(' > ');
+        }
+
+        function countOccurrences(targetValue) {
+            let count = 0;
+            const allElements = originalXmlDoc.getElementsByTagName("*");
+            for (let elem of allElements) {
+                if (elem.children.length === 0 && elem.textContent === targetValue) {
+                    count++;
+                }
+            }
+            return count;
+        }
+
+        function applyHighlights(targetValue) {
+            resetHighlights();
+            const count = countOccurrences(targetValue);
+            
+            occurrenceHeader.textContent = `Ausgewählter Wert kommt genau ${count}-mal im Dokument vor.`;
+            occurrenceHeader.className = 'status-active';
+
+            document.querySelectorAll('.xml-value-btn').forEach(btn => {
+                if (btn.getAttribute('data-orig') === targetValue) {
+                    btn.classList.add('highlighted-value');
+                }
+            });
+        }
+
+        function resetHighlights() {
+            occurrenceHeader.textContent = "Klicke links auf einen XML-Wert, um dessen Vorkommen zu analysieren...";
+            occurrenceHeader.className = 'status-empty';
+            document.querySelectorAll('.xml-value-btn').forEach(btn => {
+                btn.classList.remove('highlighted-value');
+            });
+        }
+
+        function setupOutsideClickReset() {
+            window.addEventListener('click', function(e) {
+                if (!e.target.closest('.xml-value-btn') && xmlDoc) {
+                    resetHighlights();
+                }
+            });
+        }
+
+        function findNodeByPathId(treeRoot, pathId) {
+            if (!treeRoot) return null;
+            if (treeRoot.getAttribute && treeRoot.getAttribute('data-path-id') === pathId) return treeRoot;
+            for (let child of treeRoot.children) {
+                let found = findNodeByPathId(child, pathId);
+                if (found) return found;
+            }
+            return null;
+        }
+
+        function setupTagHoverListeners(triggerElement, pathId) {
+            triggerElement.addEventListener('mouseenter', () => {
+                document.querySelectorAll(`[data-hover-id="${pathId}"]`).forEach(el => {
+                    el.classList.add('tag-hover-active');
+                });
+            });
+            triggerElement.addEventListener('mouseleave', () => {
+                document.querySelectorAll(`[data-hover-id="${pathId}"]`).forEach(el => {
+                    el.classList.remove('tag-hover-active');
+                });
+            });
+        }
+
+        function traverseAndRender(xmlNode, htmlParent, isLeftPane) {
+            if (xmlNode.nodeType !== Node.ELEMENT_NODE) return;
+
+            const pathId = xmlNode.getAttribute('data-path-id');
+            const container = document.createElement('div');
+            container.className = 'xml-node';
+
+            const startTagSpan = document.createElement('span');
+            
+            let correspondingNode = isLeftPane ? findNodeByPathId(xmlDoc.documentElement, pathId) : xmlNode;
+            let originalNode = isLeftPane ? xmlNode : findNodeByPathId(originalXmlDoc.documentElement, pathId);
+            
+            let hasChangedAttributes = false;
+            if (correspondingNode && originalNode) {
+                let attrOrig = Array.from(originalNode.attributes).filter(a => a.name !== 'data-path-id');
+                let attrCurrent = Array.from(correspondingNode.attributes).filter(a => a.name !== 'data-path-id');
+                
+                if (attrOrig.length !== attrCurrent.length) {
+                    hasChangedAttributes = true;
+                } else {
+                    for (let a of attrOrig) {
+                        if (correspondingNode.getAttribute(a.name) !== a.value) {
+                            hasChangedAttributes = true;
+                            break;
+                        }
+                    }
+                }
+            }
+
+            const tagLabel = document.createElement('span');
+            tagLabel.className = 'xml-tag-label';
+            tagLabel.innerText = `<${xmlNode.tagName}`;
+            
+            if (hasChangedAttributes) {
+                tagLabel.className += ' changed-tag';
+            }
+            
+            tagLabel.setAttribute('data-hover-id', pathId);
+            setupTagHoverListeners(tagLabel, pathId);
+            
+            startTagSpan.appendChild(tagLabel);
+
+            if (xmlNode.attributes) {
+                for (let attr of xmlNode.attributes) {
+                    if (attr.name === 'data-path-id') continue;
+
+                    let isAttrChanged = false;
+                    if (originalNode && correspondingNode) {
+                        isAttrChanged = originalNode.getAttribute(attr.name) !== correspondingNode.getAttribute(attr.name);
+                    }
+
+                    const attrBtn = document.createElement(isLeftPane ? 'span' : 'button');
+                    attrBtn.className = 'xml-attr-btn';
+                    attrBtn.innerText = ` ${attr.name}="${attr.value}"`;
+                    
+                    if (isLeftPane) {
+                        attrBtn.style.color = '#9cdcfe';
+                    }
+                    if (isAttrChanged) {
+                        attrBtn.className += ' changed-tag';
+                        if (isLeftPane) attrBtn.style.color = '#ff9900';
+                    }
+                    if (!isLeftPane) {
+                        attrBtn.onclick = (e) => { e.stopPropagation(); openModal(pathId); };
+                    }
+                    startTagSpan.appendChild(attrBtn);
+                }
+            }
+            
+            startTagSpan.insertAdjacentHTML('beforeend', `<span class="xml-tag">&gt;</span>`);
+            container.appendChild(startTagSpan);
+
+            if (xmlNode.children.length === 0 && xmlNode.textContent.trim() !== '') {
+                let originalValue = originalNode ? originalNode.textContent : xmlNode.textContent;
+                let displayValue = xmlNode.textContent; 
+
+                const btn = document.createElement('button');
+                btn.className = 'xml-value-btn';
+                btn.innerText = isLeftPane ? originalValue : displayValue;
+                btn.setAttribute('data-orig', originalValue);
+
+                if (originalNode && correspondingNode && originalNode.textContent !== correspondingNode.textContent) {
+                    btn.className += ' changed-value';
+                }
+
+                if (isLeftPane) {
+                    btn.onclick = function(e) { e.stopPropagation(); applyHighlights(originalValue); };
+                } else {
+                    btn.onclick = function(e) { e.stopPropagation(); openModal(pathId); };
+                }
+                
+                container.appendChild(btn);
+            } else {
+                for (let child of xmlNode.childNodes) {
+                    if (child.nodeType === Node.ELEMENT_NODE) {
+                        traverseAndRender(child, container, isLeftPane);
+                    }
+                }
+            }
+
+            const endTag = document.createElement('span');
+            endTag.className = 'xml-tag';
+            
+            const endTagLabel = document.createElement('span');
+            endTagLabel.className = 'xml-tag-label';
+            endTagLabel.innerText = `</${xmlNode.tagName}>`;
+            
+            if (hasChangedAttributes) {
+                endTagLabel.className += ' changed-tag';
+            }
+            
+            endTagLabel.setAttribute('data-hover-id', pathId);
+            setupTagHoverListeners(endTagLabel, pathId);
+            
+            endTag.appendChild(endTagLabel);
+            container.appendChild(endTag);
+
+            htmlParent.appendChild(container);
+        }
+
+        function addAttributeRow(name, value) {
+            const row = document.createElement('div');
+            row.className = 'attr-row';
+            
+            const nameInput = document.createElement('input');
+            nameInput.type = 'text';
+            nameInput.className = 'attr-name-input';
+            nameInput.placeholder = 'Parameter-Name';
+            nameInput.value = name;
+            nameInput.style.flex = '4';
+
+            const valueInput = document.createElement('input');
+            valueInput.type = 'text';
+            valueInput.className = 'attr-value-input';
+            valueInput.placeholder = 'Wert';
+            valueInput.value = value;
+            valueInput.style.flex = '6';
+
+            row.appendChild(nameInput);
+            row.appendChild(valueInput);
+            attributesContainer.appendChild(row);
+        }
+
+        function openModal(pathId) {
+            activeXmlPathId = pathId;
+            const targetNode = findNodeByPathId(xmlDoc.documentElement, pathId);
+            const originalNode = findNodeByPathId(originalXmlDoc.documentElement, pathId);
+            if (!targetNode || !originalNode) return;
+
+            modalPathDisplay.textContent = getXmlPath(targetNode);
+            attributesContainer.innerHTML = '';
+
+            if (targetNode.children.length === 0 && targetNode.textContent.trim() !== '') {
+                valueSection.style.display = 'block';
+                originalValueInput.value = originalNode.textContent;
+                occurrenceInput.value = countOccurrences(originalNode.textContent);
+                newValueInput.value = targetNode.textContent;
+            } else {
+                valueSection.style.display = 'none';
+            }
+
+            if (targetNode.attributes && targetNode.attributes.length > 0) {
+                for (let attr of targetNode.attributes) {
+                    if (attr.name === 'data-path-id') continue;
+                    addAttributeRow(attr.name, attr.value);
+                }
+            }
+
+            modalOverlay.style.display = 'flex';
+            
+            setTimeout(() => {
+                if (valueSection.style.display === 'block') {
+                    newValueInput.focus();
+                    newValueInput.select();
+                } else if (attributesContainer.querySelector('input')) {
+                    attributesContainer.querySelector('input').focus();
+                }
+            }, 50);
+        }
+
+        function closeModal() {
+            modalOverlay.style.display = 'none';
+            activeXmlPathId = null;
+        }
+
+        saveValueBtn.onclick = function() {
+            if (!activeXmlPathId) return;
+            const targetNode = findNodeByPathId(xmlDoc.documentElement, activeXmlPathId);
+            const originalNode = findNodeByPathId(originalXmlDoc.documentElement, activeXmlPathId);
+            if (!targetNode || !originalNode) return;
+
+            if (valueSection.style.display === 'block') {
+                let origVal = originalValueInput.value;
+                let newVal = newValueInput.value;
+
+                if (newVal !== origVal) {
+                    replacements[origVal] = newVal;
+                } else {
+                    delete replacements[origVal]; 
+                }
+
+                const allElements = xmlDoc.getElementsByTagName("*");
+                const allOrigElements = originalXmlDoc.getElementsByTagName("*");
+                
+                for (let i = 0; i < allOrigElements.length; i++) {
+                    if (allOrigElements[i].children.length === 0 && allOrigElements[i].textContent === origVal) {
+                        let targetPid = allOrigElements[i].getAttribute('data-path-id');
+                        let nodeToUpdate = findNodeByPathId(xmlDoc.documentElement, targetPid);
+                        if (nodeToUpdate) {
+                            nodeToUpdate.textContent = newVal;
+                        }
+                    }
+                }
+            }
+
+            const savedPathId = targetNode.getAttribute('data-path-id');
+            while (targetNode.attributes.length > 0) {
+                targetNode.removeAttribute(targetNode.attributes[0].name);
+            }
+            targetNode.setAttribute('data-path-id', savedPathId);
+
+            const rows = attributesContainer.querySelectorAll('.attr-row');
+            rows.forEach(row => {
+                const name = row.querySelector('.attr-name-input').value.trim();
+                const value = row.querySelector('.attr-value-input').value;
+                if (name !== "" && name !== 'data-path-id') {
+                    targetNode.setAttribute(name, value);
+                }
+            });
+
+            closeModal();
+            updateViews();
+        };
+
+        newValueInput.addEventListener('keydown', function(e) {
+            if (e.key === 'Enter') saveValueBtn.click();
+        });
+
+        modalOverlay.onclick = function(e) {
+            if (e.target === modalOverlay) closeModal();
+        };
+
+        helpModalOverlay.onclick = function(e) {
+            if (e.target === helpModalOverlay) closeHelpModal();
+        };
+
+        function getSuggestedFileName() {
+            let newFileName = "editiert.xml";
+            if (currentFileName) {
+                const lastDotIndex = currentFileName.lastIndexOf('.');
+                if (lastDotIndex !== -1) {
+                    const nameWithoutExtension = currentFileName.substring(0, lastDotIndex);
+                    const extension = currentFileName.substring(lastDotIndex);
+                    newFileName = `${nameWithoutExtension} (editiert)${extension}`;
+                } else {
+                    newFileName = `${currentFileName} (editiert)`;
+                }
+            }
+            return newFileName;
+        }
+
+        function cleanNodeForExport(node) {
+            if (node.nodeType !== Node.ELEMENT_NODE) return;
+            node.removeAttribute('data-path-id');
+            for (let child of node.children) {
+                cleanNodeForExport(child);
+            }
+        }
+
+        downloadBtn.onclick = async function() {
+            if (!xmlDoc) return;
+            
+            const exportDoc = xmlDoc.cloneNode(true);
+            cleanNodeForExport(exportDoc.documentElement);
+
+            const serializer = new XMLSerializer();
+            let finalXmlString = serializer.serializeToString(exportDoc);
+            finalXmlString = finalXmlString.replace(/(>)(<)(\/*)/g, '$1\r\n$2$3');
+
+            const suggestedName = getSuggestedFileName();
+
+            if (window.showSaveFilePicker) {
+                try {
+                    const options = {
+                        suggestedName: suggestedName,
+                        types: [{
+                            description: 'XML Web-Dokument',
+                            accept: {'application/xml': ['.xml']},
+                        }],
+                    };
+
+                    if (sourceFileHandle) {
+                        options.startIn = sourceFileHandle;
+                    }
+
+                    const handle = await window.showSaveFilePicker(options);
+                    const writable = await handle.createWritable();
+                    await writable.write(finalXmlString);
+                    await writable.close();
+                } catch (err) {
+                    if (err.name === 'AbortError') {
+                        console.log("Speichervorgang vom Benutzer abgebrochen.");
+                        return; 
+                    }
+                    console.log("Systemfehler beim Speichern. Nutze Fallback...", err);
+                    executeFallbackDownload(finalXmlString, suggestedName);
+                }
+            } else {
+                executeFallbackDownload(finalXmlString, suggestedName);
+            }
+        };
+
+        function executeFallbackDownload(xmlString, fileName) {
+            const blob = new Blob([xmlString], { type: 'application/xml;charset=utf-8;' });
+            const link = document.createElement("a");
+            const url = URL.createObjectURL(blob);
+            link.setAttribute("href", url);
+            link.setAttribute("download", fileName);
+            link.style.visibility = 'hidden';
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+        }
+
+        function setupSynchronizedScrolling() {
+            let isSyncingLeftScroll = false;
+            let isSyncingRightScroll = false;
+
+            originalView.onscroll = function() {
+                if (!isSyncingLeftScroll) {
+                    isSyncingRightScroll = true;
+                    anonymizedView.scrollTop = originalView.scrollTop;
+                    anonymizedView.scrollLeft = originalView.scrollLeft;
+                }
+                isSyncingLeftScroll = false;
+            };
+
+            anonymizedView.onscroll = function() {
+                if (!isSyncingRightScroll) {
+                    isSyncingLeftScroll = true;
+                    originalView.scrollTop = anonymizedView.scrollTop;
+                    originalView.scrollLeft = anonymizedView.scrollLeft;
+                }
+                isSyncingRightScroll = false;
+            };
+        }
+    </script>
+</body>
+</html>
